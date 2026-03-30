@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Gemstone BPHS App</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body { font-family: Arial; background:#111; color:#eee; padding:15px; margin:0; }
+.container { max-width:700px; margin:auto; }
+.card { background:#1b1b1b; padding:12px; margin-bottom:12px; border-radius:8px; }
+select { width:100%; margin:5px 0; padding:10px; border-radius:5px; border:none; font-size:16px; }
+button { width:100%; padding:15px; background:orange; border:none; font-size:18px; border-radius:8px; cursor:pointer; }
+#result { margin-top:20px; background:#222; padding:15px; border-radius:8px; }
+.good { color:#0f0; }
+.bad { color:#f33; }
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h2>Gemstone Recommendation</h2>
+
+<div id="inputs"></div>
+
+<button onclick="analyze()">Analyze</button>
+
+<div id="result">Fill details and click Analyze</div>
+</div>
+
+<script>
+// ================= DATA =================
+const planets = ["Sun","Moon","Mars","Mercury","Jupiter","Venus","Saturn","Rahu","Ketu"];
+const houses = [1,2,3,4,5,6,7,8,9,10,11,12];
+const signs = ["Aries","Taurus","Gemini","Cancer","Leo","Virgo","Libra","Scorpio","Sagittarius","Capricorn","Aquarius","Pisces"];
+
+const debilitated = {
+Sun:"Libra", Moon:"Scorpio", Mars:"Cancer", Mercury:"Pisces",
+Jupiter:"Capricorn", Venus:"Virgo", Saturn:"Aries",
+Rahu:"Scorpio", Ketu:"Taurus"
+};
+
+const gemstones = {
+Sun:"Ruby", Moon:"Pearl", Mars:"Red Coral", Mercury:"Emerald",
+Jupiter:"Yellow Sapphire", Venus:"Diamond", Saturn:"Blue Sapphire",
+Rahu:"Hessonite", Ketu:"Cat's Eye"
+};
+
+const aspects = {
+Mars:[4,7,8],
+Saturn:[3,7,10],
+Rahu:[5,7,9],
+Sun:[7],
+Ketu:[]
+};
+
+// ================= UI =================
+function createUI(){
+  let html="";
+  planets.forEach(p=>{
+    html += `<div class="card">
+      <b>${p}</b>
+
+      <label>House</label>
+      <select id="${p}_house">
+        <option value="">Select</option>
+        ${houses.map(h=>`<option value="${h}">${h}</option>`).join("")}
+      </select>
+
+      <label>Sign</label>
+      <select id="${p}_psign">
+        <option value="">Select</option>
+        ${signs.map(s=>`<option value="${s}">${s}</option>`).join("")}
+      </select>
+
+      <label>Lordship 1 (House)</label>
+      <select id="${p}_lord1">
+        <option value="">Select</option>
+        ${houses.map(h=>`<option value="${h}">${h}</option>`).join("")}
+      </select>
+
+      <label>Lordship 2 (House)</label>
+      <select id="${p}_lord2">
+        <option value="">Select</option>
+        ${houses.map(h=>`<option value="${h}">${h}</option>`).join("")}
+      </select>
+    </div>`;
+  });
+
+  document.getElementById("inputs").innerHTML = html;
+}
+createUI();
+
+// ================= ASPECT CALC =================
+function getAspectHouses(house, aspectList){
+  let result=[];
+  aspectList.forEach(a=>{
+    let target = ((house + a - 2) % 12) + 1;
+    result.push(target);
+  });
+  return result;
+}
+
+// ================= AFFLICTION =================
+function computeAfflicted(pos){
+  let afflicted={};
+  planets.forEach(p=>afflicted[p]=false);
+
+  const malefics = ["Mars","Saturn","Rahu","Ketu","Sun"];
+
+  malefics.forEach(m=>{
+    let mHouse = pos[m];
+    if(!mHouse) return;
+
+    let asp = getAspectHouses(mHouse, aspects[m] || []);
+
+    planets.forEach(p=>{
+      if(!pos[p] || p===m) return;
+
+      let pHouse = pos[p];
+
+      if(pHouse === mHouse) afflicted[p] = true;
+      if(asp.includes(pHouse)) afflicted[p] = true;
+    });
+  });
+
+  return afflicted;
+}
+
+// ================= ANALYZE =================
+function analyze(){
+  let output=[];
+  let pos={}, sign={};
+
+  planets.forEach(p=>{
+    let h=document.getElementById(`${p}_house`).value;
+    let s=document.getElementById(`${p}_psign`).value;
+
+    if(h) pos[p]=parseInt(h);
+    if(s) sign[p]=s;
+  });
+
+  let afflicted = computeAfflicted(pos);
+
+  planets.forEach(p=>{
+    let house = pos[p];
+    let s = sign[p];
+
+    if(!house || !s){
+      output.push(`<div>${p}: No data</div>`);
+      return;
+    }
+
+    let l1 = document.getElementById(`${p}_lord1`).value;
+    let l2 = document.getElementById(`${p}_lord2`).value;
+
+    l1 = l1 ? parseInt(l1) : null;
+    l2 = l2 ? parseInt(l2) : null;
+
+    // ❌ reject conditions
+    if([6,8,12].includes(l1) || [6,8,12].includes(l2) ||
+       s === debilitated[p] ||
+       afflicted[p] ||
+       [6,8,12].includes(house)){
+        output.push(`<div class="bad">${p}: ❌ Do Not Wear</div>`);
+        return;
+    }
+
+    // ✅ accept
+    output.push(`<div class="good">${p}: ✅ Wear ${gemstones[p]}</div>`);
+  });
+
+  document.getElementById("result").innerHTML = output.join("");
+}
+</script>
+
+</body>
+</html>
